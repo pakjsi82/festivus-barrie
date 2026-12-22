@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E4E6E8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Festivus Barrie">
+<title>Festivus Barrie — An Airing of Grievances</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --peek: 132px;
+    --al: #E4E6E8; --ink: #17191C; --red: #B3261E; --steel: #8A9097; --gold: #F2C14E;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: Inter, system-ui, sans-serif; color: var(--ink); background: var(--al); -webkit-text-size-adjust: 100%; }
+  button, label { -webkit-tap-highlight-color: transparent; }
+  .sheet-handle { display: none; }
+  .app { display: flex; height: 100%; }
+  aside {
+    width: 360px; flex-shrink: 0; overflow-y: auto; background: var(--al);
+    border-right: 4px solid var(--ink); padding: 24px 22px; display: flex; flex-direction: column; gap: 22px;
+  }
+  #map { flex: 1; min-width: 0; }
+  .kicker { margin: 0; font: 600 11px 'IBM Plex Mono', monospace; letter-spacing: .18em; text-transform: uppercase; color: var(--red); }
+  h1 { margin: 4px 0 0; font: 700 64px/0.9 Oswald, sans-serif; text-transform: uppercase; letter-spacing: .02em; }
+  .sub { margin: 6px 0 0; font: 500 18px Oswald, sans-serif; text-transform: uppercase; letter-spacing: .04em; }
+  h2 { margin: 0 0 10px; font: 700 18px Oswald, sans-serif; text-transform: uppercase; letter-spacing: .05em; border-bottom: 3px solid var(--ink); padding-bottom: 4px; }
+  .toggles label { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; cursor: pointer; min-height: 32px; }
+  .toggles input { width: 18px; height: 18px; accent-color: var(--ink); }
+  .swatch { width: 16px; height: 16px; border: 2px solid var(--ink); flex-shrink: 0; }
+  .status { margin-left: auto; font: 11px 'IBM Plex Mono', monospace; color: #555; }
+  ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  ol button {
+    all: unset; display: flex; gap: 10px; width: 100%; padding: 7px 6px; font-size: 14px; line-height: 1.35;
+    cursor: pointer; border-radius: 4px;
+  }
+  ol button:hover, ol button:focus-visible { background: #d3d6d9; outline: 2px solid var(--ink); }
+  ol b { font-family: 'IBM Plex Mono', monospace; color: var(--red); min-width: 22px; }
+  .tag-feat b { color: var(--ink); } .tag-miracle b { color: #8a6a00; }
+  footer { margin-top: auto; font: 11px/1.5 'IBM Plex Mono', monospace; color: #4A4F55; border-top: 2px solid var(--ink); padding-top: 10px; }
+  .maplibregl-popup-content { font-family: Inter, sans-serif; border: 2px solid var(--ink); border-radius: 0; padding: 12px 14px; }
+  .maplibregl-popup-content h3 { margin: 0 0 4px; font: 700 15px Oswald, sans-serif; text-transform: uppercase; }
+  .maplibregl-popup-content p { margin: 0; font-size: 13px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(20px); opacity: 0;
+    background: var(--ink); color: #fff; font: 700 22px Oswald, sans-serif; text-transform: uppercase; letter-spacing: .06em;
+    padding: 12px 22px; border: 3px solid var(--red); transition: all .25s; pointer-events: none; z-index: 10;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .pin {
+    all: unset; box-sizing: border-box; position: absolute; top: 0; left: 0; cursor: pointer;
+    width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--ink);
+    display: grid; place-items: center; font: 700 14px/1 Oswald, sans-serif; color: #fff;
+    background: var(--red); box-shadow: 0 1px 4px rgba(0,0,0,.35); -webkit-tap-highlight-color: transparent;
+  }
+  .pin::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; } /* 44px tap target */
+  .pin:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .pin-feat { background: var(--ink); }
+  .pin-miracle { background: var(--gold); color: var(--ink); }
+  .pin-egg { width: 24px; height: 24px; font-size: 13px; background: #B9BEC3; color: var(--ink); }
+  .pole {
+    width: 10px; height: 46px; border: 2px solid var(--ink); border-radius: 2px;
+    background: linear-gradient(90deg, #8A9097, #F4F5F6 45%, #7A8087); position: relative;
+  }
+  .pole::after { content: ""; position: absolute; left: -9px; bottom: -6px; width: 24px; height: 6px; background: var(--ink); }
+  /* ---------- Phone layout (iPhone portrait + landscape): full-screen map + bottom sheet ---------- */
+  @media (max-width: 760px), (max-height: 520px) {
+    html, body { overflow: hidden; }
+    .app { display: block; height: 100dvh; }
+    #map { position: fixed; inset: 0; }
+    aside {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; width: 100%;
+      height: calc(var(--peek) + env(safe-area-inset-bottom)); overflow: hidden;
+      border-right: 0; border-top: 3px solid var(--ink); border-radius: 18px 18px 0 0;
+      padding: 0 max(18px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      gap: 18px; box-shadow: 0 -6px 24px rgba(0,0,0,.18);
+      transition: height .28s ease; overscroll-behavior: contain;
+    }
+    aside.open { height: min(78dvh, 640px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .sheet-handle {
+      all: unset; display: flex; flex-direction: column; align-items: center; gap: 5px;
+      position: sticky; top: 0; z-index: 1; background: var(--al); cursor: pointer;
+      margin: 0 calc(-1 * max(18px, env(safe-area-inset-left))); padding: 9px 0 4px; min-height: 36px;
+      font: 600 11px 'IBM Plex Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: #4A4F55;
+    }
+    .sheet-handle::before { content: ""; width: 40px; height: 5px; border-radius: 3px; background: var(--steel); }
+    .sheet-handle:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+    header { flex-shrink: 0; margin-top: -10px; }
+    .kicker { font-size: 10px; }
+    h1 { font-size: 40px; }
+    .sub { font-size: 14px; margin-top: 2px; }
+    h2 { font-size: 17px; }
+    .toggles label { min-height: 44px; font-size: 15px; padding: 4px 0; }
+    .toggles input { width: 22px; height: 22px; }
+    ol button { padding: 11px 8px; font-size: 15px; min-height: 44px; box-sizing: border-box; }
+    ol button:hover { background: none; outline: none; }
+    footer { margin-top: 0; }
+    .maplibregl-ctrl-top-right { top: env(safe-area-inset-top); right: env(safe-area-inset-right); }
+    .maplibregl-ctrl-top-right .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+    .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { bottom: calc(var(--peek) + env(safe-area-inset-bottom) + 2px); }
+    .maplibregl-ctrl-bottom-left { left: env(safe-area-inset-left); }
+    .maplibregl-popup { max-width: min(280px, 86vw) !important; }
+    .maplibregl-popup-content { padding: 12px 30px 12px 14px; }
+    .maplibregl-popup-content h3 { font-size: 16px; }
+    .maplibregl-popup-content p { font-size: 14px; line-height: 1.4; }
+    .maplibregl-popup-close-button { width: 30px; height: 30px; font-size: 20px; }
+    .toast { bottom: calc(var(--peek) + env(safe-area-inset-bottom) + 16px); font-size: 18px; white-space: nowrap; }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    :root { --peek: 112px; }
+    aside { right: auto; width: min(400px, 55vw); left: env(safe-area-inset-left); }
+    aside.open { height: calc(100dvh - 16px - env(safe-area-inset-top)); }
+    h1 { font-size: 32px; }
+    .maplibregl-ctrl-bottom-right { bottom: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside id="sheet">
+    <button class="sheet-handle" id="sheetToggle" aria-expanded="false" aria-controls="sheet"><span class="sheet-label">Layers &amp; grievance log</span></button>
+    <header>
+      <p class="kicker">Unofficial GIS product · Dec 23</p>
+      <h1>Festivus</h1>
+      <p class="sub">Airing of Grievances — Barrie, ON</p>
+    </header>
+
+    <section class="toggles">
+      <h2>Layers</h2>
+      <label><input type="checkbox" data-layer="festivus" checked><span class="swatch" style="background:var(--red);border-radius:50%"></span>Grievances, feats &amp; miracles</label>
+      <label><input type="checkbox" data-layer="parks" checked><span class="swatch" style="background:#9DB89A"></span>Parks <span class="status" id="st-parks"></span></label>
+      <label><input type="checkbox" data-layer="facilities" checked><span class="swatch" style="background:#B9BEC3"></span>City facilities <span class="status" id="st-facilities"></span></label>
+      <label><input type="checkbox" data-layer="heritage"><span class="swatch" style="background:var(--gold);border-radius:50%"></span>Cultural heritage <span class="status" id="st-heritage"></span></label>
+      <label><input type="checkbox" data-layer="transit"><span class="swatch" style="background:#1F4E79;border-radius:50%"></span>Transit stops <span class="status" id="st-transit"></span></label>
+    </section>
+
+    <section>
+      <h2>Grievance Log</h2>
+      <ol id="log"></ol>
+    </section>
+
+    <footer>
+      City data: © City of Barrie Open Data (no warranty of accuracy or currency).<br>
+      Basemap: OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors.<br>
+      No tinsel was used in the production of this map.<br>
+      A Festivus for the rest of us. Zoom in for the yada yada.
+    </footer>
+  </aside>
+  <div id="map" role="region" aria-label="Map of Barrie"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+// ---------------------------------------------------------------
+// 1. Your Festivus content — edit freely. [lng, lat] in WGS84.
+// ---------------------------------------------------------------
+const FESTIVUS = [
+  { kind: 'grievance', title: 'Mapleview in December', text: 'Every day is Boxing Day. Serenity now.', lnglat: [-79.6720, 44.3386] },
+  { kind: 'grievance', title: 'Costco holiday run', text: 'Went in for a rotisserie chicken. Left with six panettone, 2 kilograms of Nutella and a $400 receipt.', lnglat: [-79.68226, 44.33428] },
+  { kind: 'grievance', title: 'Christmas Eve dog walk, Harvie Rd', text: 'Forgot the poop bags. Full sprint home and back in winter boots.', lnglat: [-79.71408, 44.34227] },
+  { kind: 'grievance', title: 'Driving to the in-laws', text: 'Hwy 400 on Dec 24: a parking lot with festive brake lights.', lnglat: [-79.68377, 44.33142] },
+  { kind: 'grievance', title: 'Heritage Park Pond Rink', text: 'Outdoor skating at 5 Simcoe St. The pond won\'t freeze in time for Christmas. Again.', lnglat: [-79.6862, 44.3878] },
+  { kind: 'feat',      title: 'Feat of strength', text: 'Carrying every gift bag in from the car in one trip.', lnglat: [-79.6450, 44.3550] },
+  { kind: 'feat',      title: 'Feat of strength', text: 'Walking the dogs through 20 km/h winds and blowing snow in matching holiday sweaters.', lnglat: [-79.72274, 44.33220] },
+  { kind: 'feat',      title: 'Feat of strength', text: 'Hitting a new PR at LA Fitness.', lnglat: [-79.67955, 44.33990] },
+  { kind: 'miracle',   title: 'Festivus miracle', text: 'Mapleview & Essa on December 23. No delays.', lnglat: [-79.71477, 44.32887] },
+  { kind: 'miracle',   title: 'Festivus miracle', text: 'A spot by the doors at Georgian Mall on Christmas Eve.', lnglat: [-79.7080, 44.4130] },
+  { kind: 'miracle',   title: 'Festivus miracle', text: 'Green lights the whole length of Mapleview during holiday shopping.', lnglat: [-79.6560, 44.3420] }
+];
+const POLE = { title: 'The Pole: Barrie Water Tower', text: 'The tallest unadorned pole in Barrie. No tinsel required.', lnglat: [-79.69105, 44.33299] };
+
+// Easter eggs: hidden until you zoom in past level 14. Not listed in the sidebar.
+const EGGS = [
+  { title: 'Level P3', text: 'Four hours looking for the car at Georgian Mall. The car was fine.', lnglat: [-79.7098, 44.4142] },
+  { title: 'Kempenfelt Bay', text: 'The bay was angry that day, my friends.', lnglat: [-79.6650, 44.3880] },
+];
+
+// ---------------------------------------------------------------
+// 2. City of Barrie open data (ArcGIS REST, queried live as GeoJSON)
+// ---------------------------------------------------------------
+const BARRIE = 'https://gispublic.barrie.ca/arcgis/rest/services/Open_Data/FacilitiesStreets/MapServer';
+const SOURCES = {
+  parks:      { id: 14, fields: 'NAME,TYPE,ADDRESS' },
+  facilities: { id: 13, fields: 'NAME,TYPE,ADDRESS' },
+  heritage:   { id: 0,  fields: 'TITLE,DESCRIPT,LOCATION' },
+  transit:    { id: 6,  fields: 'NAME,LOCATION,TYPE' }
+};
+
+async function fetchLayer(id, fields) {
+  // Pages through results in case the service caps records per request.
+  const all = { type: 'FeatureCollection', features: [] };
+  let offset = 0;
+  for (let page = 0; page < 20; page++) {
+    const params = new URLSearchParams({
+      where: '1=1', outFields: fields, outSR: '4326', f: 'geojson',
+      resultOffset: offset, resultRecordCount: 1000
+    });
+    const res = await fetch(`${BARRIE}/${id}/query?${params}`);
+    if (!res.ok) throw new Error(res.status);
+    const gj = await res.json();
+    const feats = gj.features || [];
+    all.features.push(...feats);
+    const more = gj.exceededTransferLimit || (gj.properties && gj.properties.exceededTransferLimit);
+    if (!more || feats.length === 0) break;
+    offset += feats.length;
+  }
+  return all;
+}
+
+// ---------------------------------------------------------------
+// 3. Map
+// ---------------------------------------------------------------
+const phoneMQ = window.matchMedia('(max-width: 760px), (max-height: 520px)');
+const landscapeMQ = window.matchMedia('(max-height: 520px) and (orientation: landscape)');
+const map = new maplibregl.Map({
+  attributionControl: false,
+  container: 'map',
+  center: [-79.69, 44.38],
+  zoom: phoneMQ.matches ? 11.2 : 12,
+  // OpenFreeMap "Positron": free light-grey vector basemap, no account or API key needed
+  style: 'https://tiles.openfreemap.org/styles/positron'
+});
+map.addControl(new maplibregl.NavigationControl({ showZoom: !phoneMQ.matches }), 'top-right');
+map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-right');
+map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+
+// ---------------------------------------------------------------
+// 4. Phone bottom sheet
+// ---------------------------------------------------------------
+const sheet = document.getElementById('sheet');
+const sheetToggle = document.getElementById('sheetToggle');
+function setSheet(open) {
+  sheet.classList.toggle('open', open);
+  sheetToggle.setAttribute('aria-expanded', String(open));
+  sheetToggle.querySelector('.sheet-label').textContent = open ? 'Close' : 'Layers & grievance log';
+  if (!open) sheet.scrollTop = 0;
+}
+sheetToggle.addEventListener('click', () => setSheet(!sheet.classList.contains('open')));
+// Swipe up/down on the handle or title to open/close
+let touchY = null;
+[sheetToggle, sheet.querySelector('header')].forEach(el => {
+  el.addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (touchY === null || !phoneMQ.matches) return;
+    const dy = e.changedTouches[0].clientY - touchY; touchY = null;
+    if (Math.abs(dy) > 30) { e.preventDefault(); setSheet(dy < 0); }
+    else if (el !== sheetToggle && !sheet.classList.contains('open')) setSheet(true);
+  });
+});
+// Keep the map's visual centre above the collapsed sheet
+function applyPadding() {
+  const peek = phoneMQ.matches ? parseInt(getComputedStyle(document.documentElement).getPropertyValue('--peek'), 10) : 0;
+  // Portrait: sheet sits along the bottom. Landscape: sheet sits bottom-left, so keep pins to its right.
+  if (landscapeMQ.matches) map.setPadding({ top: 0, left: sheet.offsetWidth, right: 0, bottom: 0 });
+  else map.setPadding({ top: 0, left: 0, right: 0, bottom: peek });
+  if (!phoneMQ.matches) setSheet(false);
+}
+phoneMQ.addEventListener('change', applyPadding);
+landscapeMQ.addEventListener('change', applyPadding);
+map.on('click', () => { if (phoneMQ.matches) setSheet(false); });
+
+const LAYER_IDS = {
+  parks: ['parks-fill', 'parks-line'],
+  facilities: ['facilities-fill', 'facilities-line'],
+  heritage: ['heritage-pts'],
+  transit: ['transit-pts']
+};
+
+function popup(lnglat, title, body) {
+  const el = document.createElement('div');
+  const h = document.createElement('h3'); h.textContent = title || 'Untitled';
+  const p = document.createElement('p'); p.textContent = body || '';
+  el.append(h, p);
+  new maplibregl.Popup({ offset: 18, maxWidth: '280px' }).setLngLat(lnglat).setDOMContent(el).addTo(map);
+}
+
+const festivusMarkers = [];
+const eggMarkers = [];
+function addPin(item, label, cls) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = cls;
+  el.textContent = label;
+  el.setAttribute('aria-label', `${item.title}: ${item.text}`);
+  el.addEventListener('click', e => {
+    e.stopPropagation();
+    if (phoneMQ.matches) setSheet(false);
+    popup(item.lnglat, item.title, item.text);
+  });
+  return new maplibregl.Marker({ element: el }).setLngLat(item.lnglat).addTo(map);
+}
+
+map.on('load', () => {
+  applyPadding();
+  const attrib = document.querySelector('.maplibregl-ctrl-attrib');
+  if (attrib && phoneMQ.matches) attrib.classList.remove('maplibregl-compact-show');
+  // City layers go under the basemap's street and place labels so names stay readable
+  const firstLabel = (map.getStyle().layers.find(l => l.type === 'symbol') || {}).id;
+  map.addSource('parks', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'parks-fill', type: 'fill', source: 'parks', paint: { 'fill-color': '#9DB89A', 'fill-opacity': 0.55 } }, firstLabel);
+  map.addLayer({ id: 'parks-line', type: 'line', source: 'parks', paint: { 'line-color': '#4F6B4C', 'line-width': 0.8 } }, firstLabel);
+
+  map.addSource('facilities', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'facilities-fill', type: 'fill', source: 'facilities', paint: { 'fill-color': '#B9BEC3', 'fill-opacity': 0.8 } }, firstLabel);
+  map.addLayer({ id: 'facilities-line', type: 'line', source: 'facilities', paint: { 'line-color': '#17191C', 'line-width': 1.2 } }, firstLabel);
+
+  map.addSource('heritage', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'heritage-pts', type: 'circle', source: 'heritage', layout: { visibility: 'none' },
+    paint: { 'circle-radius': 5, 'circle-color': '#F2C14E', 'circle-stroke-color': '#17191C', 'circle-stroke-width': 1.5 } }, firstLabel);
+
+  map.addSource('transit', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'transit-pts', type: 'circle', source: 'transit', layout: { visibility: 'none' },
+    paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2, 16, 6], 'circle-color': '#1F4E79', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } }, firstLabel);
+
+
+  // Festivus pins + easter eggs are HTML markers: crisp on Retina, easy to tap, no font server needed
+  FESTIVUS.forEach((f, i) => {
+    const label = f.kind === 'grievance' ? String(FESTIVUS.slice(0, i + 1).filter(x => x.kind === 'grievance').length) : f.kind === 'feat' ? 'F' : 'M';
+    festivusMarkers.push(addPin(f, label, `pin pin-${f.kind}`));
+  });
+  EGGS.forEach(e => eggMarkers.push(addPin(e, '?', 'pin pin-egg')));
+  // Frame every Festivus pin (plus the pole) in the visible area, above the phone sheet
+  const bounds = new maplibregl.LngLatBounds();
+  FESTIVUS.forEach(f => bounds.extend(f.lnglat));
+  bounds.extend(POLE.lnglat);
+  map.fitBounds(bounds, { padding: landscapeMQ.matches ? { top: 30, bottom: 30, left: 30, right: 64 } : phoneMQ.matches ? { top: 70, bottom: 40, left: 36, right: 64 } : 80, duration: 0 });
+  const updateEggs = () => {
+    const show = map.getZoom() >= 14;
+    eggMarkers.forEach(m => { m.getElement().style.display = show ? '' : 'none'; });
+  };
+  map.on('zoom', updateEggs);
+  updateEggs();
+
+  // The Pole (HTML marker)
+  const poleEl = document.createElement('div'); poleEl.className = 'pole'; poleEl.title = 'The Pole';
+  new maplibregl.Marker({ element: poleEl, anchor: 'bottom' }).setLngLat(POLE.lnglat).addTo(map);
+  poleEl.addEventListener('click', e => {
+    e.stopPropagation();
+    const n = FESTIVUS.filter(f => f.kind === 'grievance').length;
+    popup(POLE.lnglat, POLE.title, `${POLE.text} Grievances aired: ${n}. I got a lot of problems with you people!`);
+  });
+
+  // Load Barrie data
+  for (const [key, cfg] of Object.entries(SOURCES)) {
+    const st = document.getElementById(`st-${key}`);
+    st.textContent = 'loading…';
+    fetchLayer(cfg.id, cfg.fields)
+      .then(gj => { map.getSource(key).setData(gj); st.textContent = gj.features.length.toLocaleString(); })
+      .catch(err => { st.textContent = 'unavailable'; console.warn(`Layer ${key} failed`, err); });
+  }
+
+  // Popups
+  const cityPopup = (layer, titleKey, bodyFn) => map.on('click', layer, e => {
+    const p = e.features[0].properties;
+    popup(e.lngLat, p[titleKey], bodyFn(p));
+  });
+  cityPopup('parks-fill', 'NAME', p => [p.TYPE, p.ADDRESS].filter(Boolean).join(' · '));
+  cityPopup('facilities-fill', 'NAME', p => [p.TYPE, p.ADDRESS].filter(Boolean).join(' · '));
+  cityPopup('heritage-pts', 'TITLE', p => [p.LOCATION, p.DESCRIPT].filter(Boolean).join(' — '));
+  cityPopup('transit-pts', 'NAME', p => p.LOCATION || '');
+
+  ['parks-fill', 'facilities-fill', 'heritage-pts', 'transit-pts'].forEach(l => {
+    map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer');
+    map.on('mouseleave', l, () => map.getCanvas().style.cursor = '');
+  });
+});
+
+// Layer toggles
+document.querySelectorAll('[data-layer]').forEach(cb => cb.addEventListener('change', () => {
+  if (cb.dataset.layer === 'festivus') {
+    festivusMarkers.forEach(m => { m.getElement().style.display = cb.checked ? '' : 'none'; });
+    return;
+  }
+  LAYER_IDS[cb.dataset.layer].forEach(id => {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', cb.checked ? 'visible' : 'none');
+  });
+}));
+
+// Keyboard easter egg: press S anywhere (outside form fields)
+const toast = document.getElementById('toast');
+let toastTimer;
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.toLowerCase() === 's') serenity();
+});
+function serenity() {
+  toast.textContent = 'Serenity now!';
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+}
+// Phones have no keyboard: triple-tap the FESTIVUS title instead
+let taps = [];
+document.querySelector('h1').addEventListener('click', () => {
+  const now = Date.now();
+  taps = taps.filter(t => now - t < 700).concat(now);
+  if (taps.length >= 3) { taps = []; serenity(); }
+});
+
+// Sidebar log
+const log = document.getElementById('log');
+FESTIVUS.forEach((f, i) => {
+  const li = document.createElement('li');
+  li.className = `tag-${f.kind}`;
+  const btn = document.createElement('button');
+  const b = document.createElement('b');
+  b.textContent = f.kind === 'grievance' ? String(i + 1).padStart(2, '0') : f.kind === 'feat' ? 'F' : 'M';
+  const span = document.createElement('span');
+  span.textContent = `${f.title}: ${f.text}`;
+  btn.append(b, span);
+  btn.addEventListener('click', () => {
+    if (phoneMQ.matches) setSheet(false);
+    map.flyTo({ center: f.lnglat, zoom: 15 });
+    popup(f.lnglat, f.title, f.text);
+  });
+  li.append(btn); log.append(li);
+});
+</script>
+</body>
+</html>
