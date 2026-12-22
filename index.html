@@ -293,7 +293,9 @@ function addPin(item, label, cls) {
     if (phoneMQ.matches) setSheet(false);
     popup(item.lnglat, item.title, item.text);
   });
-  return new maplibregl.Marker({ element: el }).setLngLat(item.lnglat).addTo(map);
+  const marker = new maplibregl.Marker({ element: el }).setLngLat(item.lnglat).addTo(map);
+  el.setAttribute('aria-label', `${item.title}: ${item.text}`); // MapLibre resets this to "Map marker"
+  return marker;
 }
 
 // Positron is very pale: darken land, buildings, water and road casings so streets read clearly
