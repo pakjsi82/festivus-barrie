@@ -297,14 +297,50 @@ function addPin(item, label, cls) {
   return new maplibregl.Marker({ element: el }).setLngLat(item.lnglat).addTo(map);
 }
 
+// Positron is very pale: darken land, buildings, water and road casings so streets read clearly
+const BASEMAP_PAINT = {
+  'background':                      ['background-color', '#DCDFE2'],
+  'landuse_residential':             ['fill-color', '#D3D6DA'],
+  'park':                            ['fill-color', '#C9D4C8'],
+  'landcover_wood':                  ['fill-color', '#C4D0C3'],
+  'water':                           ['fill-color', '#A7C1D3'],
+  'waterway':                        ['line-color', '#A7C1D3'],
+  'building':                        ['fill-color', '#C3C8CD'],
+  'highway_path':                    ['line-color', '#F2F3F4'],
+  'highway_minor':                   ['line-color', '#FFFFFF'],
+  'highway_major_casing':            ['line-color', '#8C9298'],
+  'highway_major_inner':             ['line-color', '#FFFFFF'],
+  'highway_major_subtle':            ['line-color', '#A3A9AF'],
+  'highway_motorway_casing':         ['line-color', '#7C838A'],
+  'highway_motorway_inner':          ['line-color', '#F6F1E4'],
+  'highway_motorway_subtle':         ['line-color', '#A3A9AF'],
+  'highway_motorway_bridge_casing':  ['line-color', '#7C838A'],
+  'highway_motorway_bridge_inner':   ['line-color', '#F6F1E4'],
+  'tunnel_motorway_casing':          ['line-color', '#9AA0A6'],
+  'railway':                         ['line-color', '#8C9298'],
+  'railway_transit':                 ['line-color', '#8C9298'],
+  'railway_service':                 ['line-color', '#9AA0A6'],
+  'boundary_3':                      ['line-color', '#7A8087'],
+  'highway-name-minor':              ['text-color', '#3A3F44'],
+  'highway-name-major':              ['text-color', '#2B3035'],
+  'label_other':                     ['text-color', '#22262A']
+};
+function boostBasemapContrast() {
+  for (const [id, [prop, value]] of Object.entries(BASEMAP_PAINT)) {
+    if (map.getLayer(id)) { try { map.setPaintProperty(id, prop, value); } catch (e) { /* layer changed upstream */ } }
+  }
+  if (map.getLayer('building')) { try { map.setPaintProperty('building', 'fill-outline-color', '#ADB3B9'); } catch (e) {} }
+}
+
 map.on('load', () => {
   applyPadding();
+  boostBasemapContrast();
   const attrib = document.querySelector('.maplibregl-ctrl-attrib');
   if (attrib && phoneMQ.matches) attrib.classList.remove('maplibregl-compact-show');
   // City layers go under the basemap's street and place labels so names stay readable
   const firstLabel = (map.getStyle().layers.find(l => l.type === 'symbol') || {}).id;
   map.addSource('parks', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({ id: 'parks-fill', type: 'fill', source: 'parks', paint: { 'fill-color': '#9DB89A', 'fill-opacity': 0.55 } }, firstLabel);
+  map.addLayer({ id: 'parks-fill', type: 'fill', source: 'parks', paint: { 'fill-color': '#8FB08B', 'fill-opacity': 0.7 } }, firstLabel);
   map.addLayer({ id: 'parks-line', type: 'line', source: 'parks', paint: { 'line-color': '#4F6B4C', 'line-width': 0.8 } }, firstLabel);
 
   map.addSource('facilities', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
